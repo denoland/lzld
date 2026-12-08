@@ -104,9 +104,13 @@ const CFAllocatorRef kCFAllocatorDefault = NULL;
 // We never read these directly; they are sentinels detected and substituted at
 // the use site (see CFArrayCreate*, FSEventStreamScheduleWithRunLoop). Defined
 // here only to satisfy the linker. kCFTypeArrayCallBacks is compared by address
-// so its contents are irrelevant.
+// so its contents are irrelevant. kCFRunLoopDefaultMode must be non-NULL:
+// objc2-core-foundation types it as Option<&CFRunLoopMode>, so NULL reads as
+// None and callers like notify's FSEvents backend panic on it.
 const CFArrayCallBacks kCFTypeArrayCallBacks = {0};
-const CFStringRef kCFRunLoopDefaultMode = NULL;
+static const char lzld_run_loop_default_mode_sentinel = 0;
+const CFStringRef kCFRunLoopDefaultMode =
+    (CFStringRef)&lzld_run_loop_default_mode_sentinel;
 
 // ---------------------------------------------------------------------------
 // CoreFoundation functions
@@ -287,6 +291,18 @@ CFURLRef CFURLCreateFromFileSystemRepresentation(CFAllocatorRef a,
   return p(a, buffer, bufLen, isDir);
 }
 
+CFURLRef CFURLCreateFromFileSystemRepresentationRelativeToBase(
+    CFAllocatorRef a, const UInt8 *buffer, CFIndex bufLen, Boolean isDir,
+    CFURLRef base) {
+  static CFURLRef (*p)(CFAllocatorRef, const UInt8 *, CFIndex, Boolean,
+                       CFURLRef);
+  if (!p) {
+    ensure_CF();
+    p = SYM(h_CF, "CFURLCreateFromFileSystemRepresentationRelativeToBase");
+  }
+  return p(a, buffer, bufLen, isDir, base);
+}
+
 Boolean CFURLResourceIsReachable(CFURLRef u, CFErrorRef *err) {
   static Boolean (*p)(CFURLRef, CFErrorRef *);
   if (!p) { ensure_CF(); p = SYM(h_CF, "CFURLResourceIsReachable"); }
@@ -335,7 +351,7 @@ void FSEventStreamScheduleWithRunLoop(FSEventStreamRef s, CFRunLoopRef runLoop,
                                       CFStringRef runLoopMode) {
   static void (*p)(FSEventStreamRef, CFRunLoopRef, CFStringRef);
   if (!p) { ensure_CS(); p = SYM(h_CS, "FSEventStreamScheduleWithRunLoop"); }
-  // The caller passes our kCFRunLoopDefaultMode sentinel (NULL); swap in the
+  // The caller passes our kCFRunLoopDefaultMode sentinel; swap in the
   // real CFRunLoopMode now that CoreFoundation is loaded.
   if (runLoopMode == kCFRunLoopDefaultMode) runLoopMode = real_kCFRunLoopDefaultMode;
   p(s, runLoop, runLoopMode);
