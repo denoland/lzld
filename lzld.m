@@ -287,6 +287,18 @@ CFURLRef CFURLCreateFromFileSystemRepresentation(CFAllocatorRef a,
   return p(a, buffer, bufLen, isDir);
 }
 
+CFURLRef CFURLCreateFromFileSystemRepresentationRelativeToBase(
+    CFAllocatorRef a, const UInt8 *buffer, CFIndex bufLen, Boolean isDir,
+    CFURLRef base) {
+  static CFURLRef (*p)(CFAllocatorRef, const UInt8 *, CFIndex, Boolean,
+                       CFURLRef);
+  if (!p) {
+    ensure_CF();
+    p = SYM(h_CF, "CFURLCreateFromFileSystemRepresentationRelativeToBase");
+  }
+  return p(a, buffer, bufLen, isDir, base);
+}
+
 Boolean CFURLResourceIsReachable(CFURLRef u, CFErrorRef *err) {
   static Boolean (*p)(CFURLRef, CFErrorRef *);
   if (!p) { ensure_CF(); p = SYM(h_CF, "CFURLResourceIsReachable"); }
