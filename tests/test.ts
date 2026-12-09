@@ -1,6 +1,7 @@
 #!/usr/bin/env -S deno run -A
 import { $ } from "jsr:@david/dax";
 
+await $`make -B -C ..`;
 await $`cargo build`;
 
 const otool = await $`otool -L target/debug/lzld_tests`.text();
